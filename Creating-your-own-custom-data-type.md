@@ -23,7 +23,7 @@ import jakarta.validation.constraints.Pattern;
 import java.math.BigDecimal;
 import lombok.Data;
 
-@Data
+@Data // Lombok will generate getters, setters, equals, hashcode and toString methods
 public class CurrencyAmount {
 
   public CurrencyAmount(@NotBlank String currencyCode, @NotNull BigDecimal amount) {
