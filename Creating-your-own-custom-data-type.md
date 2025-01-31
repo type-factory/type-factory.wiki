@@ -1,6 +1,3 @@
-Creating your own custom data types
-===================================
-
 Overview
 --------
 
