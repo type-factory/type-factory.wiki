@@ -75,7 +75,8 @@ public class CurrencyAmount {
 
 In the above code we specify the `@NotBlank` constraint to signify the `currencyCode` as a mandatory property. If it were optional we would omit this constraint.
 
-### Creating a custom data type
+Creating a custom data type
+---------------------------
 
 So how does this work and what does the `CurrencyCode` class look like? 
 
