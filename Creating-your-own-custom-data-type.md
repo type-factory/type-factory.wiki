@@ -223,7 +223,7 @@ class SomeAPIRequestModel {
 }
 ```
 
-If our `CurrencyCode` threw an exception when parsing empty strings then a request would fail if the `alternateCurrency` was provided as `""`. Remember, while our type parser requires a fixed size of 3 characters, we also configured it to remove all whitespace and convert empty string to null. 
+If our `CurrencyCode` threw an exception when parsing empty strings then a request would fail if the `alternateCurrency` was provided as `""`. Remember, while our type parser requires a fixed size of 3 characters, we also configured it to remove all whitespace and convert empty values to null. 
 
 # Conclusion
 
