@@ -82,7 +82,7 @@ public final class CurrencyCode extends StringType {                 // ①
 
   public static final MessageCode ERROR_MESSAGE = MessageCode.of(    // ②
       "invalid.currency.code", 
-      "must be a 3-character ISO 4217 alpha currency code");
+      "must be a 3 alpha character currency code");
 
   private static final TypeParser TYPE_PARSER = TypeParser.builder()
       .messageCode(ERROR_MESSAGE) // ②
