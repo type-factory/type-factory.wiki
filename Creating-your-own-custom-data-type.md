@@ -1,7 +1,7 @@
 # Overview
 
-We will demonstrate how easy it is to create a custom data type using an currency code 
-([ISO 4217](https://en.wikipedia.org/wiki/ISO_4217)) as an example. 
+We will demonstrate how easy it is to create a custom data type using a currency code 
+([ISO 4217](https://en.wikipedia.org/wiki/ISO_4217)) data type as an example. 
 
 Our `CurrencyCode` data type will ensure data quality with built-in validation and clean-up. It will be an immutable data type implementing `CharSequence` and supporting `equals()`, `hashCode()` and `toString()` methods. It will be created with minimal effort.
 
