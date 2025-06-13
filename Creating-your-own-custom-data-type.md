@@ -41,7 +41,7 @@ Create `TypeParser` instances using a builder to configure what characters are a
 A `TypeParser` example for a currency code is shown below:
 
 ```java
-private static final TypeParser TYPE_PARSER = TypeParser.builder() // ①
+static final TypeParser TYPE_PARSER = TypeParser.builder() // ①
     .acceptCharRange('a', 'z') // ②
     .acceptCharRange('A', 'Z')
     .fixedSize(3)              // ③
