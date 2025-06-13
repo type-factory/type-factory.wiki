@@ -206,13 +206,24 @@ class CurrencyCodeTest {
 
 # A note about valid values versus null or empty values
 
-When creating your custom data types it is important to consider null or empty values separately from valid values. 
-
-For example, if in some models our currency code property is optional then we would need to allow for it to be null or empty. 
-
 The Type Factory `TypeParser` does not consider null or empty values to be invalid. It will only throw an `InvalidValueException` if the value is non-null/non-empty and does not meet the criteria specified in the builder.
 
-You should add a `@NotBlank` constraint to any _mandatory_ custom data type properties or arguments. _Optional_ properties need no such constraint.
+You should add `@NotNull`, `@NotEmpty` or `@NotBlank` constraints to any _mandatory_ custom data type properties or arguments. _Optional_ properties need no such constraint.
+
+Consider the following class:
+
+```java
+@Data
+class SomeAPIRequestModel {
+
+  @NotBlank
+  private CurrencyCode preferredCurrency; // Mandatory property
+
+  private CurrencyCode alternateCurrency; // Optional property
+}
+```
+
+If our `CurrencyCode` threw an exception when parsing empty strings then a request would fail if the `alternateCurrency` was provided as `""`. Remember, while our type parser requires a fixed size of 3 characters, we also configured it to remove all whitespace and convert empty string to null. 
 
 # Conclusion
 
