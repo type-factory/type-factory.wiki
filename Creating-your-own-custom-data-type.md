@@ -138,7 +138,7 @@ will return null if the provided `value` is null, empty or blank (contains only 
 
 # Test once, use everywhere
 
-Write tests for your custom data type just then use it across all your applications and services, confident that it will work correctly and predictably everywhere.
+Write tests for your custom data type just once, then use it across all your applications and services – confident that it will work correctly and predictably everywhere.
 
 Example of unit tests for the `CurrencyCode` class are shown below.
 
