@@ -1,57 +1,13 @@
-Overview
---------
+# Overview
 
-In this article, we will demonstrate how easy it is to create a custom data type using an ISO 4217 currency code as an example. 
+We will demonstrate how easy it is to create a custom data type using an currency code 
+([ISO 4217](https://en.wikipedia.org/wiki/ISO_4217)) as an example. 
 
-The aim is to enable us to create a custom data type that will ensure data quality while avoiding extra validation and clean-up code. It will be an immutable data type implementing `CharSequence` and supporting `equals()`, `hashCode()` and `toString()` methods and created with minimal effort.
+Our `CurrencyCode` data type will ensure data quality with built-in validation and clean-up. It will be an immutable data type implementing `CharSequence` and supporting `equals()`, `hashCode()` and `toString()` methods. It will be created with minimal effort.
 
-We are firm believers in the [robustness principle](https://en.wikipedia.org/wiki/Robustness_principle), also known as Postel's Law, which can be paraphrased as "be conservative or strict in what you send and liberal or forgiving in what you accept".
+# Using a custom data type
 
-First we will consider the current common practice to validate a `String` property containing a currency code. Then we will show how we can simplify our code by creating a custom data type for the currency code.
-
-Using strings with validation constraints and clean-up code
------------------------------------------------------------
-
-The code below shows what we are trying avoid. It requires specifying a `@Pattern` validation constraint which, for robustness, is configured to allow lower case letters along with optional leading or trailing whitespace. 
-
-When using `@Pattern` validation constraints it is important to craft your regular expressions such that they are correct, efficient and are not a vulnerability exposing your application to [catastrophic backtracking](https://www.regular-expressions.info/catastrophic.html).
-
-```java
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
-import java.math.BigDecimal;
-import lombok.Data;
-
-@Data // Lombok will generate getters, setters, equals, hashcode and toString methods
-public class CurrencyAmount {
-
-  public CurrencyAmount(@NotBlank String currencyCode, @NotNull BigDecimal amount) {
-    this.currencyCode = currencyCode.toUpperCase().trim();
-    this.amount = amount;
-  }
-  
-  @NotBlank
-  @Pattern(regexp = "\\s*+[a-zA-Z]{3}\\s*+")
-  private String currencyCode;
-
-  @NotNull
-  private BigDecimal amount;
-  
-  public void setCurrencyCode(@NotBlank String currencyCode) {
-    this.currencyCode = currencyCode.toUpperCase().trim();
-  }
-}
-```
-
-Because having clean and robust data is important to us, we have to add code that ensures the currency code is always upper-cased and trimmed of leading or trailing whitespace. Doing this in both the constructor and setter ensure that any calls to `equals()`, `hashCode()` and `toString()` will always be consistent and predictable.
-
-As you can see there is a lot to remember and maintain to ensure both data quality and a robust API. This is just one small data model class and it is likely that our application would have many such data models or service methods that would also accept currency codes. All these models and methods would require the same validation and clean-up code to ensure consistent behaviour.
-
-Using a custom data type
-------------------------
-
-By defining custom data type we can simplify our data models to the following. Notice that we don't liberal regex patterns or clean-up code.
+By defining custom data type we can simplify our data models to the following. Notice that we don't need to use regex pattern validation constraints, nor do we need to use clean-up code – for example trimming whitespace and uppercasing the currency code.
 
 ```java
 import jakarta.validation.constraints.NotBlank;
@@ -63,7 +19,7 @@ import lombok.Data;
 public class CurrencyAmount {
 
   @NotBlank
-  private CurrencyCode currencyCode;
+  private CurrencyCode currencyCode; // Our custom data type for currency codes.
 
   @NotNull
   private BigDecimal amount;
@@ -72,28 +28,51 @@ public class CurrencyAmount {
 
 In the above code we specify the `@NotBlank` constraint to signify the `currencyCode` as a mandatory property. If it were optional we would omit this constraint.
 
-Creating a custom data type
----------------------------
+# Creating a custom data type
 
 So how does this work and what does the `CurrencyCode` class look like? 
 
-First let's get acquainted with the Type Factory's `TypeParser` class which lies at the heart of our custom data types. `TypeParser` instances are immutable and thread-safe – they can be shared across multiple threads. They are relatively expensive to create, so it is recommended to create them once and reuse them.
+## Step 1 – Create a TypeParser
 
-We create `TypeParser` instances using a builder to configure what characters are acceptable, the min and max size, and what transformations should be applied to the data. An example for a currency code is shown below.
+Type Factory's `TypeParser` lies at the heart of our custom data types. `TypeParser` instances are immutable and thread-safe – they can be shared across multiple threads. It is recommended to create them once and reuse them.
+
+Create `TypeParser` instances using a builder to configure what characters are acceptable, the min and max size restrictions, and what transformations should be applied to the data. 
+
+A `TypeParser` example for a currency code is shown below:
 
 ```java
-private static final TypeParser TYPE_PARSER = TypeParser.builder()
-    .acceptCharRange('a', 'z')
+private static final TypeParser TYPE_PARSER = TypeParser.builder() // ①
+    .acceptCharRange('a', 'z') // ②
     .acceptCharRange('A', 'Z')
-    .fixedSize(3)
-    .removeAllWhitespace()
-    .toUpperCase()
+    .fixedSize(3)              // ③
+    .removeAllWhitespace()     // ④
+    .toUpperCase()             // ⑤
     .build();
 ```
 
-Now that we have defined our `TypeParser` instance, let's look at creating a `CurrencyCode` class. It will be a plain-old-Java-object (POJO) that extends the `StringType` class from the Type Factory library. Java `record` types are also supported. In the future, we will also support the, as yet unreleased, [Java "value" types](https://openjdk.org/projects/valhalla/).
+① We create a static, immutable, thread-safe, type-parser using a builder.
+This type-parser will do the heavy lifting of parsing, validating and cleaning an
+input value so that a valid `CurrencyCode` can be created.
 
-A description for each numbered line follows the example code.
+② We specify the characters that are acceptable for a currency code.
+
+③ We specify that the parsed value for a currency code must be exactly 3
+characters. For other types you can specify min and max sizes.
+
+④ We will _remove_ any whitespace that is present in incoming values while parsing
+it. For other types, you could also choose to _forbid_, _normalise_, _preserve_, 
+or _convert_ whitespace characters to some other character.
+
+⑤ The parser will convert any lowercase letters to uppercase.
+
+### Why the built-in cleanup? 
+
+Why remove whitespace and uppercase the parsed value? We are firm believers in the [robustness principle](https://en.wikipedia.org/wiki/Robustness_principle), also known as Postel's Law, which can be paraphrased as "be conservative or strict in what you send and liberal or forgiving in what you accept".
+
+
+## Step 2 – Create our CurrencyCode custom type
+
+Now we will create a `CurrencyCode` data type that uses our `TypeParser` instance. It will be a plain-old-Java-object (POJO) that extends the `StringType` class from the Type Factory library. Java `record` types are also supported. In the future we will also support [Java "value" types](https://openjdk.org/projects/valhalla/) when they become available.
 
 ```java
 import org.typefactory.StringType;
@@ -105,21 +84,29 @@ public final class CurrencyCode extends StringType {                 // ①
       "invalid.currency.code", 
       "must be a 3-character ISO 4217 alpha currency code");
 
-  private static final TypeParser TYPE_PARSER = TypeParser.builder() // ③
+  private static final TypeParser TYPE_PARSER = TypeParser.builder()
       .messageCode(ERROR_MESSAGE) // ②
-      .acceptCharRange('a', 'z')  // ④
+      .acceptCharRange('a', 'z')
       .acceptCharRange('A', 'Z')
-      .fixedSize(3)               // ⑤
-      .removeAllWhitespace()      // ⑥
-      .convertEmptyToNull()       // ⑦
-      .toUpperCase()              // ⑧
+      .fixedSize(3)
+      .removeAllWhitespace()
+      .convertEmptyToNull()       // ③
+      .toUpperCase()
       .build();
 
-  private CurrencyCode(final String value) {  // ⑨
+  private CurrencyCode(final String value) {  // ④
     super(value);
   }
 
-  public static CurrencyCode of(final CharSequence value) {  // ⑩
+  /**
+   * Creates a currency code instance from the provided value. The value
+   * will be trimmed of whitespace and be uppercased.
+   * 
+   * @param value a 3 character currency code - whitespace will be ignored and the value will be uppercased
+   * @return a currency code instance or null if the provided value was null, empty or blank.
+   * @throws InvalidValueException if the provided value is not a 3 alpha character currency code.
+   */
+  public static CurrencyCode of(final CharSequence value) {  // ⑤
     return TYPE_PARSER.parseToStringType(value, CurrencyCode::new); 
   }
 }
@@ -131,49 +118,29 @@ and `Serializable`, and receive default implementations of all their required
 methods, as well as receive appropriate implementations of the `equals`,
 `hashCode` and `toString` methods.
 
-② We provide a message code with a default error message that will be used to
-create an `InvalidValueException` when the value being parsed doesn't meet
-the required criteria for a currency-code. Error messages can be localized
-by provide localized resource bundles. Consider defining all your message codes
-in a separate class.
+② We provide a message code with a default error message. This message code will be used to
+construct `InvalidValueException` for invalid values. Error messages can be localized
+by providing localized property file resource bundles.
 
-③ We create a static, immutable, thread-safe, type-parser using a builder.
-This type-parser will do the heavy lifting of parsing and/or cleaning a
-value so that a valid `CurrencyCode` can be created.
-
-④ We specify the characters that are acceptable for a currency-code.
-
-⑤ We specify that the parsed value for a currency-code must be exactly 3
-characters. For other types you can specify min and max sizes.
-
-⑥ We will remove any whitespace that is present in incoming values while parsing
-it. For other types, you could also choose to _normalise_ or _preserve_
-whitespace characters, or _convert_ them to some other character.
-
-⑦ We would like the type-parser to convert empty values to null. This means that 
-the type parser will return `null` if provided a value that is null, empty or blank 
-(contains only whitespace). If you prefer, you could also choose to configure it to
+③ We would like our type-parser to convert empty values to null. This means that 
+the type parser will return `null` if provided an input value that is null, empty or blank 
+(contains only whitespace). If you prefer, you could also choose to configure the type-parser to
 `preserveNullAndEmpty()` or `convertNullToEmpty()`.
 
-⑧ The parser will convert any lowercase letters to uppercase.
-
-⑨ In this example, we specify a private constructor because we'd like all
-instantiation to occur via the factory method defined in step ⑩. You can,
+④ We provide a _private_ constructor because we'd like all
+instantiation to occur via the factory method defined in step ⑤. You can,
 of course, choose to use a constructor instead a factory method.
 
-⑩ We will provide a static factory method, `of(value)`, to instantiate
-a `CurrencyCode` using the value provided. Because we have configured the 
+⑤ We provide a static factory method, `of(value)`, to instantiate
+a `CurrencyCode`. Because we have configured the type-parser
 to remove all whitespace and to convert empty string to null, the `of(value)` method
 will return null if the provided `value` is null, empty or blank (contains only whitespace).
 
-Test once, use everywhere
--------------------------
+# Test once, use everywhere
 
-Once you have written tests for your custom data type, you can be confident that it will work correctly in all your data models and any method arguments that use it. You can also be confident that it will work correctly in all your applications that use it.
+Write tests for your custom data type just then use it across all your applications and services, confident that it will work correctly and predictably everywhere.
 
-If however, you use validation constraints to validate simple strings then you should really be adding  validate simpe find a bug in your custom data type, you can fix it once and be confident that it will be fixed everywhere.
-
-An example of a unit tests for the `CurrencyCode` class is shown below.
+Example of unit tests for the `CurrencyCode` class are shown below.
 
 ```java
 import static org.assertj.core.api.Assertions.assertThat;
@@ -193,7 +160,7 @@ class CurrencyCodeTest {
   @NullSource
   @EmptySource
   @ValueSource(strings = {" ", "   ", "\t\t", "\n\n", "\n\r", "\t\n\r"})
-  void of_shouldReturnNullForNullEmptyAndBlank(final String value) {
+  void of_shouldReturnNull_forNullEmptyAndBlankValues(final String value) {
     final CurrencyCode actual = CurrencyCode.of(value);
     assertThat((CharSequence) actual).isNull();
   }
@@ -223,7 +190,7 @@ class CurrencyCodeTest {
       AU   | Invalid value - too short, minimum length is 3.
       AUSD | Invalid value - too long, maximum length is 3.
       USAD | Invalid value - too long, maximum length is 3.
-      61D  | Invalid value - invalid character '6' U+0036 DIGIT SIX.
+      61D  | Invalid value - invalid character 6 U+0036 DIGIT SIX.
       """, delimiter = '|')
   void of_shouldThrowExceptionForInvalidValues(
       final String value, final String expectedExceptionMessage) {
@@ -237,8 +204,7 @@ class CurrencyCodeTest {
 }
 ```
 
-A note about valid values versus null or empty values
------------------------------------------------------
+# A note about valid values versus null or empty values
 
 When creating your custom data types it is important to consider null or empty values separately from valid values. 
 
@@ -246,12 +212,13 @@ For example, if in some models our currency code property is optional then we wo
 
 The Type Factory `TypeParser` does not consider null or empty values to be invalid. It will only throw an `InvalidValueException` if the value is non-null/non-empty and does not meet the criteria specified in the builder.
 
-You should add a `@NotBlank` constraint to any _mandatory_ custom data type property or argument. _Optional_ properties need no such constraint.
+You should add a `@NotBlank` constraint to any _mandatory_ custom data type properties or arguments. _Optional_ properties need no such constraint.
 
-Conclusion
-----------
+# Conclusion
 
-In this article, we have demonstrated how easy it is to create a custom data type using an ISO 4217 currency code as an example. We have shown how to create a custom data type implementing `CharSequence` that will ensure data quality while avoiding extra validation and clean-up code, while also providing `equals()`, `hashCode()` and `toString()` methods with no extra effort.
+We have demonstrated how easy it is to create a custom data type using a currency code as an example. 
+
+Our custom data type ensures data quality with built-in validation and clean-up. Our custom data type implements `CharSequence` for maximum portability and also provides `equals()`, `hashCode()` and `toString()` methods with no extra effort.
 
 An example of the currency code custom data type and associated unit tests are provided in GitHub:
 
